@@ -63,9 +63,34 @@ export const setUserRole = async (uid, role) => {
 };
 
 // ---------- Tests ----------
-export const createTest = async ({ teacherId, teacherName, title, subject, description, questions, durationSec, markingScheme, isPublished = true }) => {
+export const createTest = async ({
+  teacherId,
+  teacherName,
+  title,
+  subject,
+  description,
+  questions,
+  durationSec,
+  markingScheme,
+  isPublished = true,
+  status,
+  passingMarks,
+  totalMarks,
+}) => {
   const joinCode = generateJoinCode();
   const now = new Date().toISOString();
+  const qs = Array.isArray(questions) ? questions : [];
+  const normalizedStatus = ['draft', 'published', 'completed'].includes(status)
+    ? status
+    : isPublished !== false
+      ? 'published'
+      : 'draft';
+  const correctMark = markingScheme?.correct ?? 1;
+  const computedTotalMarks =
+    Number(totalMarks) > 0
+      ? Number(totalMarks)
+      : qs.reduce((sum, q) => sum + (Number(q?.maxMarks) > 0 ? Number(q.maxMarks) : correctMark), 0);
+
   const ref = await addDoc(testsCol(), {
     teacherId,
     teacherName: teacherName || 'Teacher',
@@ -73,10 +98,13 @@ export const createTest = async ({ teacherId, teacherName, title, subject, descr
     subject: subject || 'General',
     description: description || '',
     joinCode,
-    questions: Array.isArray(questions) ? questions : [],
+    questions: qs,
     durationSec: Number(durationSec) > 0 ? Number(durationSec) : 600,
     markingScheme: markingScheme || { correct: 1, incorrect: 0 },
-    isPublished: isPublished !== false,
+    isPublished: normalizedStatus === 'published',
+    status: normalizedStatus,
+    totalMarks: computedTotalMarks,
+    passingMarks: Number(passingMarks) >= 0 ? Number(passingMarks) : 0,
     createdAt: now,
     updatedAt: now,
   });
@@ -249,10 +277,20 @@ export const scoreAnswers = (questions, answers, markingScheme) => {
   const incorrectMark = markingScheme?.incorrect ?? 0;
   let score = 0;
   let correct = 0;
+  let mcqTotal = 0;
+  let descriptiveCount = 0;
+  let maxScore = 0;
   (questions || []).forEach((q, idx) => {
+    const qMax = Number(q?.maxMarks) > 0 ? Number(q.maxMarks) : correctMark;
+    maxScore += qMax;
+    if (q?.type === 'descriptive') {
+      descriptiveCount += 1;
+      return;
+    }
+    mcqTotal += 1;
     const selected = answers?.[idx] ?? answers?.[String(idx)];
     if (selected === q.correctIndex) {
-      score += correctMark;
+      score += qMax;
       correct += 1;
     } else if (selected !== undefined && selected !== null) {
       score -= incorrectMark;
@@ -260,8 +298,12 @@ export const scoreAnswers = (questions, answers, markingScheme) => {
   });
   return {
     score: Number(score.toFixed(2)),
+    mcqScore: Number(score.toFixed(2)),
     correct,
+    mcqTotal,
+    descriptiveCount,
+    hasDescriptive: descriptiveCount > 0,
     total: (questions || []).length,
-    maxScore: (questions || []).length * correctMark,
+    maxScore: Number(maxScore.toFixed(2)),
   };
 };
