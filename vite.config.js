@@ -47,5 +47,13 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), localAiApi],
+    server: {
+      host: true,
+      allowedHosts: true,
+    },
+    preview: {
+      host: true,
+      allowedHosts: true,
+    },
   };
 });

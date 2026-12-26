@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { initializeApp } from 'firebase/app';
 import { 
-  getAuth, 
   onAuthStateChanged, 
   signInAnonymously, 
   signInWithCustomToken,
@@ -10,7 +8,6 @@ import {
   signOut
 } from 'firebase/auth';
 import { 
-  getFirestore, 
   collection, 
   doc, 
   setDoc, 
@@ -27,6 +24,13 @@ import {
   deleteDoc
 } from 'firebase/firestore';
 import QuoteSection from "./QuoteSection.jsx";
+import TeacherStudio from "./TeacherStudio.jsx";
+import StudentAcademy from "./StudentAcademy.jsx";
+import { auth, db, appId, missingFirebaseKeys } from './firebase.js';
+import { getUserRole, setUserRole } from './academy.js';
+import { InstallButton } from './pwa.jsx';
+import { RoleBadge } from './ui.jsx';
+export { db, appId };
 import { 
   Shield, 
   Brain, 
@@ -58,31 +62,18 @@ import {
   Trash2,
   Languages,
   RefreshCw,
-  Volume2
+  Volume2,
+  GraduationCap,
+  Users
 } from 'lucide-react';
 
 // --- CONFIGURATION ---
-const APP_NAME = "SSC-CGL-COMMAND-CENTER";
+const APP_NAME = "ShikshaSaathi";
 const TARGET_HOURS = 7;
 const TARGET_MINUTES = TARGET_HOURS * 60;
 
-// --- FIREBASE SETUP ---
-const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
-   measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID
-};
-
-const requiredFirebaseKeys = ['apiKey', 'authDomain', 'projectId', 'appId'];
-const missingFirebaseKeys = requiredFirebaseKeys.filter(key => !firebaseConfig[key]);
-const app = missingFirebaseKeys.length === 0 ? initializeApp(firebaseConfig) : null;
-const auth = app ? getAuth(app) : null;
-export const db = app ? getFirestore(app) : null;
-export const appId = "ssc-cgl-v1";
+// Firebase auth/db/appId/missingFirebaseKeys shared ./firebase.js se aate hain
+// (ek hi initializeApp - duplicate-app error se bachne ke liye).
 
 // --- UTILS ---
 const safeJSONParse = (str) => {
@@ -180,14 +171,14 @@ const updateSEO = (title, description, keywords, jsonLd) => {
   setMeta("description", description);
   setMeta("keywords", keywords);
   setMeta("robots", "index, follow"); // CRITICAL: Tells Google to index this page
-  setMeta("author", "SSC CGL Command Center");
+  setMeta("author", "ShikshaSaathi");
 
   // Open Graph Tags (Helps in ranking and sharing)
   setOg("og:title", title);
   setOg("og:description", description);
   setOg("og:type", "website");
   setOg("og:url", window.location.href);
-  setOg("og:site_name", "SSC CGL Command Center");
+  setOg("og:site_name", "ShikshaSaathi");
 
   // Canonical URL (Prevents duplicate content issues)
   let linkCanonical = document.querySelector("link[rel='canonical']");
@@ -215,18 +206,19 @@ const AuthGate = ({ children }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
+  const [selectedRole, setSelectedRole] = useState('student');
   const [authError, setAuthError] = useState('');
 
   useEffect(() => {
     // IMMEDIATE SEO FOR LANDING PAGE (What Google sees first)
     updateSEO(
-      "SSC CGL Command Center | Best AI Preparation App 2025",
-      "Boost your SSC CGL preparation with AI-powered study plans, mock tests, and discipline tracking. The ultimate tool for government job aspirants.",
-      "SSC CGL Command Center, SSC CGL AI Planner, SSC CGL 2025, Best App for SSC CGL, Free Mock Test Generator, Government Job Preparation",
+      "ShikshaSaathi | SSC CGL AI Study Planner & Teacher Academy",
+      "ShikshaSaathi - SSC CGL ke liye AI study planner, mock tests aur Teacher/Student Academy. Teacher test banao, student join code se attempt karo.",
+      "ShikshaSaathi, SSC CGL AI Planner, SSC Mock Test, Teacher Academy, Student Academy, Government Job Preparation",
       {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
-        "name": "SSC CGL Command Center",
+        "name": "ShikshaSaathi",
         "applicationCategory": "EducationalApplication",
         "operatingSystem": "Web",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR" }
@@ -244,7 +236,8 @@ const AuthGate = ({ children }) => {
     setAuthError('');
     try {
       if (isSignUp) {
-        await createUserWithEmailAndPassword(auth, email, password);
+        const credential = await createUserWithEmailAndPassword(auth, email, password);
+        await setUserRole(credential.user.uid, selectedRole);
       } else {
         await signInWithEmailAndPassword(auth, email, password);
       }
@@ -261,15 +254,44 @@ const AuthGate = ({ children }) => {
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4">
+      <div className="relative min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4 overflow-hidden">
+        <div className="pointer-events-none absolute -top-32 -left-32 w-96 h-96 rounded-full bg-emerald-600/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-violet-600/20 blur-3xl" />
         {/* SEO HIDDEN HEADER FOR CRAWLERS */}
-        <h1 className="sr-only">SSC CGL Command Center - Best AI Preparation App for SSC CGL 2025</h1>
+        <h1 className="sr-only">ShikshaSaathi - Best AI Preparation App for SSC CGL 2025</h1>
 
-        <div className="bg-slate-900 p-8 rounded-lg shadow-xl max-w-md w-full">
-          <h1 className="text-2xl font-bold text-emerald-500 mb-6 text-center">
-            SSC CGL Command Center
-          </h1>
+        <div className="relative bg-slate-900/90 backdrop-blur p-8 rounded-2xl shadow-xl max-w-md w-full border border-slate-800">
+          <div className="flex items-center justify-center gap-2 mb-1">
+            <Shield className="w-7 h-7 text-emerald-500" />
+            <h1 className="text-2xl font-bold text-emerald-500 text-center">
+              ShikshaSaathi
+            </h1>
+          </div>
+          <p className="text-center text-slate-400 text-sm mb-6">SSC CGL ka saathi - padho, test do, top karo</p>
           <form onSubmit={handleAuth} className="space-y-4">
+            {isSignUp && (
+              <div>
+                <label className="block text-sm font-medium text-slate-300 mb-2">
+                  Main hoon
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedRole('student')}
+                    className={`flex items-center justify-center gap-2 px-3 py-3 rounded-lg border font-bold text-sm transition-colors ${selectedRole === 'student' ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-slate-800 border-slate-700 text-slate-300 hover:border-emerald-700'}`}
+                  >
+                    <GraduationCap className="w-5 h-5" /> Student
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedRole('teacher')}
+                    className={`flex items-center justify-center gap-2 px-3 py-3 rounded-lg border font-bold text-sm transition-colors ${selectedRole === 'teacher' ? 'bg-violet-600 border-violet-500 text-white' : 'bg-slate-800 border-slate-700 text-slate-300 hover:border-violet-700'}`}
+                  >
+                    <Users className="w-5 h-5" /> Teacher
+                  </button>
+                </div>
+              </div>
+            )}
             <div>
               <label className="block text-sm font-medium text-slate-300 mb-1">
                 Email
@@ -311,6 +333,9 @@ const AuthGate = ({ children }) => {
             >
               {isSignUp ? 'Already have an account? Sign In' : 'Need an account? Sign Up'}
             </button>
+          </div>
+          <div className="mt-4 flex justify-center">
+            <InstallButton />
           </div>
         </div>
 
@@ -367,7 +392,9 @@ export default function App() {
 
 // --- DASHBOARD COMPONENT ---
 const Dashboard = ({ user }) => {
-  const [view, setView] = useState('dashboard'); 
+  const [joinCode] = useState(() => new URLSearchParams(window.location.search).get('join') || '');
+  const [view, setView] = useState(() => (new URLSearchParams(window.location.search).get('join') ? 'academy' : 'dashboard'));
+  const [role, setRole] = useState(null); 
   const [userData, setUserData] = useState(null);
   const [todaySchedule, setTodaySchedule] = useState(null);
   const [activeTest, setActiveTest] = useState(null); 
@@ -376,6 +403,31 @@ const Dashboard = ({ user }) => {
   const [activeTaskIndex, setActiveTaskIndex] = useState(null);
   const [generating, setGenerating] = useState(false);
   const [syncError, setSyncError] = useState("");
+  const [roleSwitching, setRoleSwitching] = useState(false);
+
+  // Academy role: profile doc se sync + direct fetch fallback
+  useEffect(() => {
+    if (userData?.role) setRole(userData.role === 'teacher' ? 'teacher' : 'student');
+  }, [userData]);
+  useEffect(() => {
+    let cancelled = false;
+    getUserRole(user.uid).then((r) => { if (!cancelled) setRole(r); }).catch(() => { if (!cancelled) setRole('student'); });
+    return () => { cancelled = true; };
+  }, [user.uid]);
+
+  const handleRoleSwitch = async (newRole) => {
+    if (roleSwitching || newRole === role) return;
+    setRoleSwitching(true);
+    try {
+      const saved = await setUserRole(user.uid, newRole);
+      setRole(saved);
+    } catch (e) {
+      console.error(e);
+      alert('Role switch nahi ho paya. Dobara try karo.');
+    } finally {
+      setRoleSwitching(false);
+    }
+  };
 
   // Firestore Refs
   const userRef = doc(db, 'artifacts', appId, 'users', user.uid, 'profile', 'main');
@@ -460,17 +512,22 @@ const Dashboard = ({ user }) => {
         title: "Practice Mode | SSC CGL Error Detection",
         desc: "Sharpen your grammar with difficult error detection questions. Instant feedback and explanations for SSC CGL English preparation.",
         keywords: "SSC CGL Error Detection, English Grammar Practice, Spot the Error, SSC English"
+      },
+      academy: {
+        title: "Academy | Teacher Studio & Student Tests",
+        desc: "ShikshaSaathi Academy - teacher test banao, student join code se attempt karo, notes padho aur scores dekho.",
+        keywords: "ShikshaSaathi Academy, Teacher Test Maker, Student Mock Test, Join Code Test, SSC CGL"
       }
     };
 
     const current = viewMeta[view] || viewMeta.dashboard;
-    document.title = `${current.title} | SSC CGL Command Center`;
+    document.title = `${current.title} | ShikshaSaathi`;
 
     // Structured Data for Rich Snippets (Google Search Cards)
     const jsonLd = {
       "@context": "https://schema.org",
       "@type": "SoftwareApplication",
-      "name": "SSC CGL Command Center",
+      "name": "ShikshaSaathi",
       "applicationCategory": "EducationalApplication",
       "operatingSystem": "Web",
       "description": current.desc,
@@ -542,6 +599,13 @@ const Dashboard = ({ user }) => {
       case 'analysis': return <AnalysisView user={user} userData={userData} setView={setView} setActiveVideo={setActiveVideo} />;
       case 'vocabulary': return <VocabularyView user={user} setView={setView} setActiveTest={setActiveTest} />;
       case 'practice': return <CBTPracticeMode user={user} setView={setView} setActiveTest={setActiveTest} />;
+      case 'academy': return (
+        <div className="pb-28">
+          {role === 'teacher'
+            ? <TeacherStudio user={user} userData={userData} />
+            : <StudentAcademy user={user} userData={userData} initialCode={joinCode} />}
+        </div>
+      );
       default: return <HomeView user={user} userData={userData} todaySchedule={todaySchedule} setView={setView} scheduleRef={scheduleRef} />;
     }
   };
@@ -562,11 +626,22 @@ const Dashboard = ({ user }) => {
             )}
             <div className="flex items-center gap-2" onClick={() => setView('dashboard')}>
               <Shield className="w-6 h-6 text-emerald-500" />
-              <span className="font-bold tracking-tighter text-lg hidden sm:block">CGL.COMMAND</span>
-              <span className="font-bold tracking-tighter text-lg sm:hidden">CGL</span>
+              <span className="font-bold tracking-tighter text-lg hidden sm:block text-emerald-400">ShikshaSaathi</span>
+              <span className="font-bold tracking-tighter text-lg sm:hidden text-emerald-400">Saathi</span>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <RoleBadge role={role || 'student'} />
+            <button
+              onClick={() => handleRoleSwitch(role === 'teacher' ? 'student' : 'teacher')}
+              disabled={roleSwitching}
+              className="hidden sm:flex items-center gap-1 px-2 py-1 hover:bg-slate-800 rounded transition-colors disabled:opacity-50"
+              title={role === 'teacher' ? 'Student mode me switch karo' : 'Teacher mode me switch karo'}
+            >
+              <GraduationCap className="w-4 h-4 text-violet-400" />
+              <span className="text-xs font-bold text-violet-300">{role === 'teacher' ? 'Student bano' : 'Teacher bano'}</span>
+            </button>
+            <InstallButton />
             {userData && (
               <div className={`flex items-center gap-1 px-2 py-1 rounded text-xs font-bold border ${userData.disciplineScore > 80 ? 'border-emerald-500 text-emerald-400' : 'border-red-500 text-red-400'}`}>
                 <Activity className="w-3 h-3" />
@@ -610,11 +685,12 @@ const Dashboard = ({ user }) => {
       </main>
 
       {view !== 'test' && (
-        <nav className="fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-800 flex justify-around p-3 pb-5 z-40">
+        <nav className="safe-bottom fixed bottom-0 left-0 right-0 bg-slate-900/95 backdrop-blur border-t border-slate-800 flex justify-around px-2 pt-2 z-40">
           <NavBtn icon={Target} label="Mission" active={view === 'dashboard'} onClick={() => setView('dashboard')} />
           <NavBtn icon={BookOpen} label="Library" active={view === 'library'} onClick={() => setView('library')} />
           <NavBtn icon={Zap} label="Focus" active={view === 'focus'} onClick={() => { setView('focus'); setActiveTaskIndex(null); }} />
           <NavBtn icon={FilePenLine} label="Practice" active={view === 'practice'} onClick={() => setView('practice')} />
+          <NavBtn icon={GraduationCap} label="Academy" active={view === 'academy'} onClick={() => setView('academy')} />
           <NavBtn icon={Brain} label="Analysis" active={view === 'analysis'} onClick={() => setView('analysis')} />
         </nav>
       )}
@@ -1256,6 +1332,18 @@ const HomeView = ({ user, userData, todaySchedule, setView, scheduleRef, setActi
   return (
     <div className="p-4 space-y-6 pb-24">
       <QuoteSection />
+
+      <button
+        onClick={() => setView('academy')}
+        className="w-full text-left bg-gradient-to-r from-emerald-900/60 to-violet-900/60 border border-emerald-800/60 rounded-xl p-4 flex items-center gap-3 hover:border-emerald-600 transition-colors"
+      >
+        <GraduationCap className="w-8 h-8 text-emerald-400 shrink-0" />
+        <span>
+          <span className="block font-bold text-white text-sm">ShikshaSaathi Academy</span>
+          <span className="block text-xs text-slate-400 mt-0.5">Teacher: test banao aur code share karo - Student: join code se attempt karo</span>
+        </span>
+        <ChevronRight className="w-5 h-5 text-emerald-400 ml-auto shrink-0" />
+      </button>
 
       <div className="grid grid-cols-2 gap-4">
         <div className="bg-slate-900 p-4 rounded-xl border border-slate-800 relative overflow-hidden">
@@ -2561,11 +2649,11 @@ const NavBtn = ({ icon: Icon, label, active, onClick }) => (
     onClick={onClick}
     aria-label={label}
     aria-current={active ? 'page' : undefined}
-    className={`flex flex-col items-center gap-1 p-2 w-16 rounded-xl transition-all ${
+    className={`flex flex-col items-center justify-center gap-1 px-1 py-2 flex-1 min-w-0 rounded-xl transition-all ${
       active ? 'text-emerald-400 bg-emerald-950/50' : 'text-slate-500 hover:text-slate-300'
     }`}
   >
     <Icon className={`w-5 h-5 ${active ? 'fill-current' : ''}`} />
-    <span className="text-[10px] font-medium">{label}</span>
+    <span className="text-[10px] font-medium truncate max-w-full">{label}</span>
   </button>
 );
