@@ -1,4 +1,4 @@
-# SSC CGL Command Center
+# ShikshaSaathi
 
 A React application for SSC CGL study planning and tracking, powered by AI.
 

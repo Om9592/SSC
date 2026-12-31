@@ -1,19 +1,65 @@
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* ShikshaSaathi — mobile safe-area + PWA polish */
-html, body {
-  background-color: #020617;
-  overscroll-behavior-y: none;
+/* ShikshaSaathi — refined editorial dark design system */
+@layer base {
+  html,
+  body {
+    background-color: #09090b;
+    color: #f4f4f5;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overscroll-behavior-y: none;
+  }
+
+  body {
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -15%, rgba(16, 185, 129, 0.09), transparent 60%),
+      radial-gradient(ellipse 50% 40% at 95% 10%, rgba(99, 102, 241, 0.05), transparent 55%);
+    background-attachment: fixed;
+  }
+
+  ::selection {
+    background-color: rgba(16, 185, 129, 0.28);
+    color: #ecfdf5;
+  }
 }
 
 #root {
   min-height: 100dvh;
 }
 
+/* Smooth minimal scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(161, 161, 170, 0.22);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(161, 161, 170, 0.38);
+}
+
 /* Bottom nav safe-area (iPhone home indicator) */
 .safe-bottom {
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+}
+
+/* Crisp numeric alignment for timers, scores & stats */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle glass panel for headers and bottom nav */
+.glass-bar {
+  background: rgba(9, 9, 11, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
